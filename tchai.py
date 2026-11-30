@@ -21,9 +21,9 @@ def sauvegarder_transactions(liste_tx):
     with open(FICHIER_DONNEES, "w") as f:
         json.dump(liste_tx, f, indent=4)
 
-def hash_transaction(P1, P2, t, a):
+def hash_transaction(P1, P2, t, a, prev_hash="0"):
     """Genere un hash simple pour une transaction."""
-    chaine = f"{P1}{P2}{t}{a}"
+    chaine = f"{P1}{P2}{t}{a}{prev_hash}"
     return hashlib.sha256(chaine.encode("UTF-8")).hexdigest()
 
 # (A1) Enregistrer une transaction
@@ -38,7 +38,9 @@ def add_transaction():
     p2 = data.get("P2")
     montant = data.get("a")
 
-    h = hash_transaction(p1, p2, timestamp, montant)
+    prev_hash = transactions[-1]["h"] if len(transactions) > 0 else "0"
+
+    h = hash_transaction(p1, p2, timestamp, montant, prev_hash)
 
     transaction = {
         "P1": p1,
@@ -52,6 +54,8 @@ def add_transaction():
     sauvegarder_transactions(transactions)
     
     return jsonify({"message": "Transaction enregistree", "transaction": transaction}), 201
+
+
 # (A2) Afficher toutes les transactions
 @app.route('/transactions', methods=['GET'])
 def get_all_transactions():
@@ -84,7 +88,10 @@ def verifier_integrite():
     transactions = charger_transactions()
     for i, tx in enumerate(transactions):
         # Recalcul du hash à partir des données stockées
-        hash_calcule = hash_transaction(tx["P1"], tx["P2"], tx["t"], tx["a"])
+
+        prev_hash = transactions[i - 1]["h"] if i > 0 else "0"
+
+        hash_calcule = hash_transaction(tx["P1"], tx["P2"], tx["t"], tx["a"], prev_hash)
         
         # Comparaison avec le hash d'origine
         if hash_calcule != tx["h"]:
