@@ -38,6 +38,12 @@ Conformément aux consignes du TP, voici la documentation de nos choix technique
 
 ---
 
+## AJOUT POST
+
+*  **POST une transaction** `curl.exe --% -X POST http://127.0.0.1:5000/transactions -H "Content-Type: application/json" -d "{\"P1\":\"NOM1\",\"P2\":\"NOM2\",\"a\":CREDIT}"`
+
+---
+
 ## 📡 API HTTP (Fonctionnalités)
 
 Le système expose les routes HTTP suivantes :
