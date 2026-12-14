@@ -17,8 +17,16 @@ Conformément aux consignes du TP, voici la documentation de nos choix technique
 
 *   **Langage de programmation :** Python 3
 *   **Framework Web :** Flask 
-*   **Stockage des données :** SQLite / Fichier JSON 
+*   **Stockage des données :** Fichier JSON (`transactions.json`)
 *   **Fonction de hachage :** SHA-256 
+
+## 📁 Structure des versions
+
+Chaque version du système **Tchaî** dispose de son propre fichier exécutable :
+
+*   `tchai_v1.py` — **Tchaî v1 (Exercices 3 & 4)** : transactions `(P1, P2, t, a)` sans hash, routes (A1) à (A4).
+*   `tchai_v2.py` — **Tchaî v2 (Exercices 5 à 8)** : ajout d'un hash SHA-256 indépendant `(P1, P2, t, a, h)` et de la route de vérification d'intégrité (A5) `GET /integrite`.
+*   `tchai_v3.py` — **Tchaî v3 (Exercices 9 à 11)** : chaînage des hashs (`h_{i+1} = SHA-256(P1, P2, t, a, h_i)`) pour empêcher la modification et la suppression de transactions.
 
 ## 🚀 Installation et Lancement
 
@@ -29,11 +37,13 @@ Conformément aux consignes du TP, voici la documentation de nos choix technique
    ```
 2. Installer les dépendances :
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirement.txt
    ```
-3. Lancer le serveur (par défaut sur `http://127.0.0.1:5000`) :
+3. Lancer la version souhaitée (par défaut sur `http://127.0.0.1:5000`) :
    ```bash
-   python tchai.py
+   python tchai_v1.py   # pour Tchaî v1
+   python tchai_v2.py   # pour Tchaî v2
+   python tchai_v3.py   # pour Tchaî v3
    ```
 
 ---
@@ -61,18 +71,20 @@ Le système expose les routes HTTP suivantes :
 Cette section détaille les vulnérabilités identifiées et corrigées au cours des différentes versions du système, ainsi que les scripts disponibles dans le dossier `/tests`.
 
 ### Tchaî v1 : Attaque par modification (Exercice 4)
-*   **Description de l'attaque :** En modifiant la valeurs directement dans la BDD , on peut artificiellement changer la valeure de son compte, pratique 
-*   **Consequences :** Lors d'un appel http get sur la consultation du solde, il renvoie le solde fausse
-*   **Résultat :** L'attaque réussit car le système n'a aucun moyen de vérifier si les données ont été altérées a posteriori. c'est vulnerable.
+*   **Description de l'attaque :** En modifiant la valeur d'un montant directement dans `transactions.json`, on peut artificiellement changer le solde d'un compte.
+*   **Script de test :** `tests/attaque_exo4_modification.py` (après `tests/test_fonctionnel.py`)
+*   **Conséquences :** Lors d'un appel HTTP `GET /solde/<personne>`, le serveur renvoie le solde falsifié.
+*   **Résultat :** Sur `tchai_v1.py`, l'attaque réussit car le système n'a aucun moyen de vérifier l'intégrité des données.
+*   **Correction apportée (v2) :** Ajout d'un hash SHA-256 par transaction et de la route `GET /integrite` (Exercice 7 : l'attaque est détectée et renvoie une erreur `400`).
 
 ### Tchaî v2 : Attaque par suppression (Exercice 8)
-*   **Description de l'attaque :** Suppression directe d'une ligne de transaction dans le registre. 
-*   **Script de test :** `tests/attack_v2_delete.py`
-*   **Résultat :** Bien que les transactions restantes aient des hashs valides, le système ne détecte pas le "trou" laissé par la suppression. Cela peut mener à une attaque de *double dépense*.
-*   **Correction apportée (v3) :** Implémentation d'un chaînage où le hash de la transaction $i+1$ dépend du hash de la transaction $i$.
+*   **Description de l'attaque :** Suppression directe d'une transaction dans le fichier `transactions.json`.
+*   **Script de test :** `tests/attaque_exo8_suppression.py`
+*   **Résultat :** Sur `tchai_v2.py`, bien que les transactions restantes aient des hashs valides, le système ne détecte pas le "trou" laissé par la suppression (`/integrite` renvoie `200 OK`). Cela peut mener à une attaque de *double dépense*.
+*   **Correction apportée (v3) :** Implémentation d'un chaînage où le hash de la transaction $i+1$ dépend du hash de la transaction $i$ (Exercice 10 : la suppression casse la chaîne et renvoie une erreur `400`).
 
 ### Tchaî v3 : Attaque par falsification / Usurpation d'identité (Exercice 11)
-*   **Description de l'attaque :** Ajout direct d'une transaction non autorisée (ex: de Alice vers l'Attaquant) en fin de chaîne, en calculant un hash valide.
-*   **Script de test :** `tests/attack_v3_forge.py`
-*   **Résultat :** La chaîne reste cryptographiquement valide du point de vue des hashs, mais la transaction est frauduleuse car l'expéditeur n'y a jamais consenti.
+*   **Description de l'attaque :** Ajout direct d'une transaction non autorisée (ex: de Thomas vers Augustin) en fin de chaîne, en calculant un hash chaîné valide.
+*   **Script de test :** `tests/attaque_exo11_ajout.py`
+*   **Résultat :** Sur `tchai_v3.py`, la chaîne reste cryptographiquement valide du point de vue des hashs (`/integrite` renvoie `200 OK`), mais la transaction est frauduleuse car l'expéditeur n'y a jamais consenti.
 *   **Correction apportée (v4) :** Ajout de la cryptographie asymétrique (signatures numériques) pour garantir l'authenticité de l'expéditeur.
