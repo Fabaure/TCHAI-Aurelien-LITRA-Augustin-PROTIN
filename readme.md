@@ -17,8 +17,9 @@ Conformément aux consignes du TP, voici la documentation de nos choix technique
 
 *   **Langage de programmation :** Python 3
 *   **Framework Web :** Flask 
-*   **Stockage des données :** Fichier JSON (`transactions.json`)
-*   **Fonction de hachage :** SHA-256 
+*   **Stockage des données :** Fichier JSON (`transactions.json`, et `cles_publiques.json` en v4)
+*   **Fonction de hachage :** SHA-256
+*   **Cryptographie asymétrique (v4) :** Signatures numériques **ECDSA** sur la courbe elliptique **SECP256K1** (la même courbe que Bitcoin, en lien avec l'Exercice 12) avec SHA-256 via la bibliothèque Python `cryptography`. Les clés privées restent côté client ; le serveur ne stocke que les clés publiques.
 
 ## 📁 Structure des versions
 
@@ -27,6 +28,7 @@ Chaque version du système **Tchaî** dispose de son propre fichier exécutable 
 *   `tchai_v1.py` — **Tchaî v1 (Exercices 3 & 4)** : transactions `(P1, P2, t, a)` sans hash, routes (A1) à (A4).
 *   `tchai_v2.py` — **Tchaî v2 (Exercices 5 à 8)** : ajout d'un hash SHA-256 indépendant `(P1, P2, t, a, h)` et de la route de vérification d'intégrité (A5) `GET /integrite`.
 *   `tchai_v3.py` — **Tchaî v3 (Exercices 9 à 11)** : chaînage des hashs (`h_{i+1} = SHA-256(P1, P2, t, a, h_i)`) pour empêcher la modification et la suppression de transactions.
+*   `tchai_v4.py` — **Tchaî v4 cryptographique (Exercice 13)** : ajout des signatures asymétriques ECDSA SECP256K1 `(P1, P2, t, a, signature, h)` et de l'annuaire de clés publiques `/utilisateurs` pour garantir l'authenticité de l'expéditeur.
 
 ## 🚀 Installation et Lancement
 
@@ -44,6 +46,7 @@ Chaque version du système **Tchaî** dispose de son propre fichier exécutable 
    python tchai_v1.py   # pour Tchaî v1
    python tchai_v2.py   # pour Tchaî v2
    python tchai_v3.py   # pour Tchaî v3
+   python tchai_v4.py   # pour Tchaî v4 (cryptographique)
    ```
 
 ---
@@ -62,7 +65,8 @@ Le système expose les routes HTTP suivantes :
 *   **(A2) Afficher toutes les transactions :** `GET /transactions` (Triées par ordre chronologique)
 *   **(A3) Afficher les transactions d'une personne :** `GET /transactions/<personne>`
 *   **(A4) Afficher le solde d'un compte :** `GET /solde/<personne>`
-*   **(A5) Vérifier l'intégrité des données :** `GET /integrite` (Vérifie les hashs de la chaîne)
+*   **(A5) Vérifier l'intégrité des données :** `GET /integrite` (Vérifie les hashs de la chaîne, et en v4 également les signatures ECDSA de chaque expéditeur)
+*   **Gestion des clés publiques (v4) :** `POST /utilisateurs` (enregistrer la clé publique d'un utilisateur) et `GET /utilisateurs` (consulter les clés publiques)
 
 ---
 
@@ -87,4 +91,9 @@ Cette section détaille les vulnérabilités identifiées et corrigées au cours
 *   **Description de l'attaque :** Ajout direct d'une transaction non autorisée (ex: de Thomas vers Augustin) en fin de chaîne, en calculant un hash chaîné valide.
 *   **Script de test :** `tests/attaque_exo11_ajout.py`
 *   **Résultat :** Sur `tchai_v3.py`, la chaîne reste cryptographiquement valide du point de vue des hashs (`/integrite` renvoie `200 OK`), mais la transaction est frauduleuse car l'expéditeur n'y a jamais consenti.
-*   **Correction apportée (v4) :** Ajout de la cryptographie asymétrique (signatures numériques) pour garantir l'authenticité de l'expéditeur.
+*   **Correction apportée (v4) :** Ajout de la cryptographie asymétrique (signatures numériques ECDSA SECP256K1) pour garantir l'authenticité de l'expéditeur.
+
+### Tchaî v4 : Défense contre l'usurpation d'identité (Exercice 13)
+*   **Principe :** Chaque utilisateur génère sa paire de clés (clé privée / clé publique) côté client et enregistre uniquement sa clé publique via `POST /utilisateurs`. Chaque transaction `(P1, P2, t, a)` est signée par la clé privée de `P1`. Le serveur vérifie la signature à la réception (`POST /transactions`) ainsi que lors du contrôle global (`GET /integrite`).
+*   **Scripts de test :** `tests/test_fonctionnel_v4.py` puis `tests/attaque_exo11_sur_v4.py` (les attaques `attaque_exo4_modification.py` et `attaque_exo8_suppression.py` restent également bloquées en v4).
+*   **Résultat :** Toute transaction forgée via l'API est rejetée (`403 Forbidden`), et toute injection directe dans `transactions.json` — même avec un hash chaîné valide — est immédiatement détectée par `GET /integrite` (`400 ALERTE : Signature invalide !`).
